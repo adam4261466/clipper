@@ -1,0 +1,6 @@
+# One YouTube / Kick VOD URL per line.
+# Run:  py -3.13 clipper.py queue --run
+#
+# Examples:
+# https://www.youtube.com/watch?v=dQw4w9WgXcQ
+# https://kick.com/somechannel/videos/abc123

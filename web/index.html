@@ -1,0 +1,1613 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Clipper — VOD to Shorts</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0b0d12;
+    --panel: #141821;
+    --panel-2: #1b2130;
+    --line: #262e3f;
+    --text: #e7ecf5;
+    --muted: #94a2bb;
+    --accent: #8b7cff;
+    --accent-2: #4ade80;
+    --warn: #fbbf24;
+    --bad: #f87171;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font: 14px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif;
+    background:
+      radial-gradient(1100px 500px at 15% -10%, #1d2138 0%, transparent 60%),
+      radial-gradient(900px 400px at 110% 0%, #142a2b 0%, transparent 55%),
+      var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  a { color: var(--accent); }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: center;
+    padding: 18px 22px;
+    border-bottom: 1px solid var(--line);
+    background: rgba(11, 13, 18, .75);
+    backdrop-filter: blur(8px);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; margin-right: auto; }
+  .logo {
+    width: 34px; height: 34px; border-radius: 9px;
+    background: linear-gradient(135deg, var(--accent), #5eead4);
+    display: grid; place-items: center; font-weight: 800; color: #0b0d12;
+  }
+  .brand h1 { font-size: 16px; margin: 0; letter-spacing: .3px; }
+  .brand small { color: var(--muted); display: block; font-size: 11px; }
+  .account-picker { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); }
+  .account-picker select { min-width: 190px; }
+  .pill {
+    border: 1px solid var(--line);
+    background: var(--panel);
+    border-radius: 999px;
+    padding: 5px 11px;
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .pill b { color: var(--text); font-weight: 600; }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; }
+  .dot.on { background: var(--accent-2); box-shadow: 0 0 8px var(--accent-2); }
+  .dot.off { background: #55607a; }
+  main { padding: 22px; display: grid; gap: 18px; max-width: 1500px; margin: 0 auto; }
+  .grid-2 { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 18px; }
+  @media (max-width: 1050px) { .grid-2 { grid-template-columns: 1fr; } }
+  section.card {
+    background: linear-gradient(180deg, rgba(28,34,48,.9), rgba(19,23,33,.95));
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+  }
+  section.card h2 {
+    margin: 0 0 12px;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: .8px;
+    color: var(--muted);
+  }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+  input[type=text], input[type=number], input[type=time], input[type=date], textarea, select {
+    width: 100%;
+    background: #0e121b;
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 9px 11px;
+    font: inherit;
+    outline: none;
+  }
+  input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 72px; font-size: 13px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+  .row > .field { flex: 1 1 120px; min-width: 100px; }
+  .row > .grow { flex: 1 1 320px; }
+  button {
+    border: 1px solid var(--line);
+    background: var(--panel-2);
+    color: var(--text);
+    border-radius: 9px;
+    padding: 9px 14px;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition: .15s;
+    white-space: nowrap;
+  }
+  button:hover { border-color: #3b4762; background: #232b3d; }
+  button.primary {
+    background: linear-gradient(135deg, var(--accent), #6d5cf0);
+    border-color: transparent;
+    color: #fff;
+  }
+  button.primary:hover { filter: brightness(1.1); }
+  button.ghost { background: transparent; }
+  button.danger { color: var(--bad); border-color: #4a2a2f; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .checkbox { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); }
+  .checkbox input { accent-color: var(--accent); }
+  .hint { font-size: 11.5px; color: var(--muted); margin-top: 8px; }
+  .control-head { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .control-head h2 { margin: 0 0 6px; }
+  .control-head .hint { margin: 0; }
+  .control-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 10px; margin-top: 12px; }
+  .control {
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    padding: 11px 12px;
+    background: rgba(20, 24, 33, .7);
+  }
+  .control-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .control-top strong { font-size: 13px; }
+  .control-actions { display: flex; gap: 7px; margin-top: 10px; }
+  .control-actions button { flex: 1 1 auto; padding: 7px 10px; font-size: 12px; }
+  .badge.idle { color: var(--muted); }
+  .badge.running { color: var(--accent-2); border-color: #24503a; }
+  .badge.stopping { color: var(--warn); border-color: #4a3d1c; }
+  #scout-result { max-height: 4.4em; overflow: hidden; word-break: break-word; }
+  .jobs { display: flex; flex-direction: column; gap: 8px; }
+  .job {
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    padding: 11px 13px;
+    background: rgba(20, 24, 33, .7);
+    cursor: pointer;
+    transition: .15s;
+  }
+  .job:hover { border-color: #3b4762; }
+  .job.active { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(139,124,255,.3); }
+  .job-top { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+  .job-id { font-family: ui-monospace, Consolas, monospace; font-size: 12px; color: var(--muted); }
+  .job-title { flex: 1 1 220px; font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .badge {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: #0e121b;
+    color: var(--muted);
+  }
+  .badge.ready, .badge.done { color: var(--accent-2); border-color: #24503a; }
+  .badge.failed, .badge.cancelled, .badge.interrupted { color: var(--bad); border-color: #4a2a2f; }
+  .badge.paused { color: var(--accent); border-color: #2f4a5a; }
+  .badge.downloading, .badge.clipping, .badge.submitting,
+  .badge.fetching_clips, .badge.publishing, .badge.uploading, .badge.downloaded {
+    color: var(--warn); border-color: #4a3d1c;
+  }
+  .bar { height: 5px; background: #0e121b; border-radius: 999px; margin-top: 9px; overflow: hidden; }
+  .bar > span {
+    display: block; height: 100%;
+    background: linear-gradient(90deg, var(--accent), #5eead4);
+    width: 0%;
+    transition: width .4s;
+  }
+  .job-meta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 7px; font-size: 11.5px; color: var(--muted); }
+  .job-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 9px; }
+  .job-actions button { padding: 5px 10px; font-size: 11.5px; }
+  .empty { color: var(--muted); padding: 18px; text-align: center; border: 1px dashed var(--line); border-radius: 11px; }
+  .clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+  .clip { border: 1px solid var(--line); border-radius: 11px; overflow: hidden; background: #0e121b; }
+  .clip video { width: 100%; aspect-ratio: 9 / 16; background: #05070b; display: block; }
+  .clip .body { padding: 9px 10px; }
+  .clip .title { font-size: 12px; font-weight: 600; line-height: 1.35; max-height: 3.2em; overflow: hidden; }
+  .clip .meta { font-size: 10.5px; color: var(--muted); margin-top: 5px; display: flex; justify-content: space-between; gap: 6px; }
+  pre.logs {
+    background: #07090e;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 11px;
+    max-height: 300px;
+    overflow: auto;
+    font: 11.5px/1.6 ui-monospace, Consolas, monospace;
+    color: #a8b6cf;
+    white-space: pre-wrap;
+    word-break: break-word;
+    margin: 0;
+  }
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+  @media (max-width: 900px) { .split { grid-template-columns: 1fr; } }
+  .toast {
+    position: fixed; right: 18px; bottom: 18px; z-index: 50;
+    background: #1b2130; border: 1px solid var(--line); border-left: 3px solid var(--accent);
+    border-radius: 10px; padding: 12px 16px; max-width: 380px;
+    box-shadow: 0 18px 40px rgba(0,0,0,.45); font-size: 13px;
+    opacity: 0; transform: translateY(10px); transition: .2s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast.bad { border-left-color: var(--bad); }
+  details summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 12px; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; overflow-wrap: anywhere; }
+  .mono { font-family: ui-monospace, Consolas, monospace; }
+  table.shorts { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.shorts th, table.shorts td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  table.shorts th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; }
+  table.shorts tr.pickable { cursor: pointer; }
+  table.shorts tr.pickable:hover { background: rgba(139,124,255,.08); }
+  table.shorts input[type=checkbox] { accent-color: var(--accent); }
+  .badge.kept { color: var(--accent-2); border-color: #24503a; }
+  .badge.unreviewed { color: var(--warn); border-color: #4a3d1c; }
+  .badge.deleted { color: var(--bad); border-color: #4a2a2f; }
+  .nowrap { white-space: nowrap; }
+  .modal {
+    position: fixed; inset: 0; z-index: 60;
+    background: rgba(5,7,11,.78);
+    display: flex; align-items: center; justify-content: center;
+    padding: 18px;
+  }
+  .modal[hidden] { display: none; }
+  .modal-card {
+    width: min(440px, 100%); max-height: 92vh; overflow: auto;
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 14px;
+    box-shadow: 0 24px 60px rgba(0,0,0,.55);
+  }
+  .modal-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .modal-head strong { flex: 1; font-size: 13px; }
+  .modal-head button { padding: 4px 10px; }
+  #preview-video {
+    width: 100%; max-height: 62vh; background: #05070b;
+    border-radius: 10px; display: block;
+  }
+  .modal-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .modal-actions button { flex: 1 1 auto; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo">C</div>
+    <div>
+      <h1>Clipper</h1>
+      <small>Full VOD → best vertical Shorts → YouTube &amp; TikTok</small>
+    </div>
+  </div>
+  <label class="account-picker" for="account">Account / brand
+    <select id="account"><option value="">Default (legacy)</option></select>
+  </label>
+  <span class="pill" id="pill-downloader"><span class="dot off"></span>downloader idle</span>
+  <span class="pill" id="pill-worker"><span class="dot off"></span>worker idle</span>
+  <span class="pill" id="pill-scout" title="">scout: —</span>
+  <span class="pill" id="pill-disk">disk: —</span>
+  <span class="pill" id="pill-queue">queue: 0</span>
+  <span class="pill" id="pill-data" title="">data: —</span>
+</header>
+
+<main>
+  <section class="card" id="control-center">
+    <div class="control-head">
+      <div>
+        <h2>Control center</h2>
+        <p class="hint">Clipper starts idle. Start only what you need; Stop cancels the current job and returns the stage to idle immediately.</p>
+      </div>
+      <div class="row" style="margin-top:0">
+        <button class="primary" id="controls-start-all">▶ Start all</button>
+        <button class="danger" id="controls-stop-all">■ Stop all</button>
+      </div>
+    </div>
+    <div class="control-grid">
+      <div class="control" data-control="downloader">
+        <div class="control-top"><strong>Downloader</strong><span class="badge idle" data-control-state>IDLE</span></div>
+        <div class="hint">Downloads queued full VODs before clipping.</div>
+        <div class="control-actions">
+          <button data-control-action="start">▶ Start</button>
+          <button class="danger" data-control-action="stop" disabled>■ Stop</button>
+        </div>
+      </div>
+      <div class="control" data-control="clip">
+        <div class="control-top"><strong>Clip worker</strong><span class="badge idle" data-control-state>IDLE</span></div>
+        <div class="hint">Sends downloaded VODs to OpenShorts.</div>
+        <div class="control-actions">
+          <button data-control-action="start">▶ Start</button>
+          <button class="danger" data-control-action="stop" disabled>■ Stop</button>
+        </div>
+      </div>
+      <div class="control" data-control="upload_scheduler">
+        <div class="control-top"><strong>Upload scheduler</strong><span class="badge idle" data-control-state>IDLE</span></div>
+        <div class="hint">Queues eligible Shorts now, then keeps the daily schedule armed. Becomes Run now while active.</div>
+        <div class="control-actions">
+          <button data-control-action="start">▶ Start</button>
+          <button class="danger" data-control-action="stop" disabled>■ Stop</button>
+        </div>
+      </div>
+      <div class="control" data-control="scout_scheduler">
+        <div class="control-top"><strong>Popular-video scout</strong><span class="badge idle" data-control-state>IDLE</span></div>
+        <div class="hint">Start searches now for this account and arms the daily schedule; while active it becomes Run now.</div>
+        <div class="control-actions">
+          <button data-control-action="start">▶ Start</button>
+          <button class="danger" data-control-action="stop" disabled>■ Stop</button>
+        </div>
+        <div class="hint" id="scout-result" style="margin-top:8px">No scout run yet.</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="grid-2">
+    <section class="card">
+      <h2>Add a VOD</h2>
+      <div class="row">
+        <div class="field grow">
+          <label for="url">YouTube / Kick URL</label>
+          <input id="url" type="text" placeholder="https://youtu.be/…  ·  https://www.youtube.com/watch?v=…  ·  https://kick.com/…/videos/…" />
+        </div>
+        <div class="field" style="max-width:110px">
+          <label for="clips">Shorts (1–15, 0 = AI)</label>
+          <input id="clips" type="number" min="0" max="15" value="10" />
+        </div>
+        <button class="primary" id="add-run">Download &amp; clip</button>
+        <button id="add-queue">Add to queue</button>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <div class="field">
+          <label for="min-s">Min seconds</label>
+          <input id="min-s" type="number" min="5" max="175" value="15" />
+        </div>
+        <div class="field">
+          <label for="max-s">Max seconds</label>
+          <input id="max-s" type="number" min="10" max="180" value="60" />
+        </div>
+        <label class="checkbox"><input id="auto-upload" type="checkbox" /> Upload automatically when clips are ready</label>
+      </div>
+      <details style="margin-top:12px">
+        <summary>Paste several URLs</summary>
+        <div style="margin-top:9px">
+          <textarea id="bulk" placeholder="One URL per line…"></textarea>
+          <div style="margin-top:8px"><button id="bulk-add">Queue all</button></div>
+        </div>
+      </details>
+      <div class="row" style="margin-top:12px">
+        <button class="ghost" id="scout-preview">Preview popular videos</button>
+        <button class="ghost" id="scout-queue">Find &amp; queue popular videos</button>
+        <span class="hint" id="scout-hint" style="margin:0">Uses the selected account's YouTube profile and content focus.</span>
+      </div>
+      <p class="hint">The full VOD is downloaded to your data drive first, then OpenShorts picks the best moments from the whole stream. Uploads are scheduled at <b>Shorts per day</b> (3 by default), spaced before the publish time.</p>
+    </section>
+
+    <section class="card">
+      <h2>Publish</h2>
+      <div class="row">
+        <label class="checkbox platform-choice"><input id="pf-youtube" type="checkbox" checked /> YouTube</label>
+        <label class="checkbox platform-choice"><input id="pf-tiktok" type="checkbox" checked /> TikTok</label>
+        <span class="hint" id="platform-summary" style="display:none"></span>
+        <label class="checkbox"><input id="dry-run" type="checkbox" /> Dry run (no upload)</label>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <div class="field" style="max-width:120px">
+          <label for="publish-time">Last slot / day</label>
+          <input id="publish-time" type="time" value="10:00" />
+        </div>
+        <div class="field" style="max-width:120px">
+          <label for="per-day">Shorts per day</label>
+          <input id="per-day" type="number" min="1" max="20" value="3" />
+        </div>
+        <div class="field">
+          <label for="start-date">Start date (optional)</label>
+          <input id="start-date" type="date" />
+        </div>
+        <label class="checkbox"><input id="gen-hashtags" type="checkbox" checked /> VEED hashtags + YouTube tags</label>
+        <label class="checkbox"><input id="credit-channel" type="checkbox" checked /> Credit source YouTuber</label>
+        <div class="field">
+          <label for="hashtag-limit">Hashtags per Short</label>
+          <input id="hashtag-limit" type="number" min="1" max="30" value="20" />
+        </div>
+      </div>
+      <details style="margin-top:12px">
+        <summary>Metadata generator (VEED)</summary>
+        <div class="row" style="margin-top:9px; align-items:flex-end">
+          <div class="field grow">
+            <label for="veed-tool-url">VEED generator page</label>
+            <input id="veed-tool-url" type="text" placeholder="https://www.veed.io/tools/script-generator/hashtag-generator" />
+          </div>
+          <div class="field grow">
+            <label for="veed-api-url">VEED JSON endpoint (blank = default)</label>
+            <input id="veed-api-url" type="text" placeholder="https://www.veed.io/script-generator-ap/api/generate-non-streaming-text" />
+          </div>
+          <div class="field">
+            <label for="veed-timeout">Timeout (seconds)</label>
+            <input id="veed-timeout" type="number" min="1" max="300" value="30" />
+          </div>
+        </div>
+        <p class="hint">Uses each Short's OpenShorts title + hook plus the source YouTuber. When credit is on, the channel goes in the title, description/link, YouTube tags and TikTok hashtags. Generated hashtags fill the description, caption and YouTube Studio's Tags field.</p>
+      </details>
+      <div class="row" style="margin-top:12px">
+        <button class="primary" id="upload-all">Schedule finished Shorts</button>
+        <button id="save-settings">Save these settings</button>
+      </div>
+      <details style="margin-top:12px">
+        <summary>Accounts — one Chrome profile per platform</summary>
+        <div class="row" style="margin-top:9px; align-items:flex-end">
+          <div class="field grow">
+            <label for="yt-cdp">YouTube CDP URL</label>
+            <input id="yt-cdp" type="text" placeholder="http://127.0.0.1:9231" />
+          </div>
+          <div class="field grow">
+            <label for="yt-profile">YouTube profile (blank = data/chrome/youtube)</label>
+            <input id="yt-profile" type="text" placeholder="D:\ClipperData\chrome\youtube" />
+          </div>
+          <button id="login-youtube">Log in to YouTube</button>
+        </div>
+        <div class="row" style="margin-top:9px; align-items:flex-end">
+          <div class="field grow">
+            <label for="tt-cdp">TikTok CDP URL</label>
+            <input id="tt-cdp" type="text" placeholder="http://127.0.0.1:9232" />
+          </div>
+          <div class="field grow">
+            <label for="tt-profile">TikTok profile (blank = data/chrome/tiktok)</label>
+            <input id="tt-profile" type="text" placeholder="D:\ClipperData\chrome\tiktok" />
+          </div>
+          <button id="login-tiktok">Log in to TikTok</button>
+        </div>
+        <p class="hint">The account/brand picker above chooses the platforms automatically — for example <b>Gaming Clips</b> publishes to that brand's YouTube and TikTok accounts. Each platform still runs its own Chrome profile; sign in once per platform and uploads reuse it.</p>
+      </details>
+      <div id="activity" class="hint"></div>
+      <p class="hint">Uses flow's upload automation, but each platform's own Chrome profile — the same mechanism flow already uses, with a separate account per platform. Finished stories are uploaded; in-progress jobs are skipped.</p>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Jobs</h2>
+    <div id="jobs" class="jobs"><div class="empty">No jobs yet.</div></div>
+  </section>
+
+  <section class="card">
+    <h2>Shorts saved on this PC</h2>
+    <p class="hint mono" id="library-source">Library: —</p>
+    <div class="row" style="margin-bottom:10px">
+      <button id="lib-preview-next" class="ghost">Preview next new</button>
+      <button id="lib-keep-all" class="ghost">Keep all new</button>
+      <button id="lib-delete-selected" class="danger">Delete selected</button>
+      <span class="hint" id="lib-summary" style="margin:0"></span>
+    </div>
+    <div style="max-height:330px;overflow:auto"><table class="shorts">
+      <thead><tr>
+        <th><input type="checkbox" id="lib-select-all" aria-label="Select all Shorts" /></th>
+        <th>Story / part</th><th>Title</th><th>Status</th><th>Review</th><th>Scheduled</th><th>Actions</th>
+      </tr></thead>
+      <tbody id="library-table"><tr><td colspan="7" class="empty">Loading…</td></tr></tbody>
+    </table></div>
+    <p class="hint">This list is scoped to the selected Account / brand. Preview a Short, then Keep it or Delete the file. Deleted clips leave that account's library and are skipped by its later upload plans.</p>
+  </section>
+
+  <section class="card">
+    <h2>Published / scheduled Shorts</h2>
+    <p class="hint">Rows come from the selected Account / brand's own Shorts manifests. Brands never inherit flow's or another account's rows; flow's older manifests are only a fallback for <b>Default (legacy)</b>. Re-dating drives the same YouTube account that uploaded them. <b>Statuses are only written when the upload is queued</b> — YouTube never reports back, so a Short that is now live can still read <span class="mono">scheduled</span> or <span class="mono">failed</span>. Use <b>Mark live</b> to correct that account's manifest; it never contacts YouTube.</p>
+    <p class="hint mono" id="pub-source">Source: —</p>
+    <div class="row">
+      <div class="field" style="max-width:150px">
+        <label for="pub-platform">Platform</label>
+        <select id="pub-platform"><option value="all">All</option><option value="youtube">YouTube</option><option value="tiktok">TikTok</option></select>
+      </div>
+      <div class="field" style="max-width:170px">
+        <label for="pub-status">Status</label>
+        <select id="pub-status"><option value="">All</option><option value="scheduled">Scheduled</option><option value="uploaded">Uploaded</option><option value="published">Published</option><option value="failed">Failed</option></select>
+      </div>
+      <div class="field grow">
+        <label for="pub-query">Search story / title / video id</label>
+        <input id="pub-query" type="text" placeholder="story_… or part of a title" />
+      </div>
+      <button id="pub-refresh">Refresh list</button>
+      <button id="pub-delete-listed" class="danger">Delete listed</button>
+      <button id="pub-delete-all" class="danger">Free both-platform space</button>
+    </div>
+    <div style="margin-top:12px;max-height:330px;overflow:auto"><table class="shorts"><thead><tr><th></th><th>Platform</th><th>Story / part</th><th>Title</th><th>Status</th><th>Scheduled</th><th>Video</th><th>Action</th></tr></thead><tbody id="pub-table"><tr><td colspan="8" class="empty">Loading…</td></tr></tbody></table></div>
+    <p class="hint">Free both-platform space removes local Short files (and finished OpenShorts job data where a whole story is done) only for clips scheduled on <b>both</b> YouTube and TikTok. When every scheduled Short of a story is on both platforms, it also removes that story's <span class="mono">source.mp4</span>, <span class="mono">chunks\</span> and <span class="mono">final_video.mp4</span> to make room for new downloads. Manifest rows, metadata and online posts are kept. Per-row Delete still removes the local file, manifest row and OpenShorts data; neither action removes videos from YouTube/TikTok.</p>
+    <div class="row" style="margin-top:14px;align-items:flex-end">
+      <div class="field" style="max-width:190px">
+        <label for="pub-story">Selected story</label>
+        <input id="pub-story" type="text" readonly placeholder="Click a row above" />
+      </div>
+      <div class="field" style="max-width:70px">
+        <label for="pub-part">Part</label>
+        <input id="pub-part" type="number" min="1" value="1" />
+      </div>
+      <div class="field" style="max-width:150px">
+        <label for="pub-when-date">New date</label>
+        <input id="pub-when-date" type="date" />
+      </div>
+      <div class="field" style="max-width:110px">
+        <label for="pub-when-time">New time</label>
+        <input id="pub-when-time" type="time" value="10:00" />
+      </div>
+      <label class="checkbox"><input id="pub-pick-apply" type="checkbox" /> Apply to YouTube Studio</label>
+      <button id="pub-pick-run">Re-date selected Short</button>
+    </div>
+    <div class="row" style="margin-top:9px;align-items:flex-end">
+      <div class="field" style="max-width:180px">
+        <label for="pub-fix-status">Correct selected status</label>
+        <select id="pub-fix-status">
+          <option value="published">Published (live now)</option>
+          <option value="uploaded">Uploaded</option>
+          <option value="scheduled">Scheduled</option>
+          <option value="failed">Failed</option>
+        </select>
+      </div>
+      <div class="field grow">
+        <label for="pub-fix-url">Video URL (optional)</label>
+        <input id="pub-fix-url" type="text" placeholder="https://youtube.com/watch?v=…" />
+      </div>
+      <button id="pub-fix-run" class="ghost">Apply status</button>
+    </div>
+    <details style="margin-top:12px">
+      <summary>Re-date all still-editable scheduled Shorts</summary>
+      <div class="row" style="margin-top:9px;align-items:flex-end">
+        <div class="field" style="max-width:150px">
+          <label for="pub-bulk-start">First date</label>
+          <input id="pub-bulk-start" type="date" />
+        </div>
+        <div class="field" style="max-width:110px">
+          <label for="pub-bulk-time">Daily time</label>
+          <input id="pub-bulk-time" type="time" value="10:00" />
+        </div>
+        <div class="field" style="max-width:90px">
+          <label for="pub-bulk-interval">Every N days</label>
+          <input id="pub-bulk-interval" type="number" min="1" value="1" />
+        </div>
+        <label class="checkbox"><input id="pub-bulk-apply" type="checkbox" /> Apply to YouTube Studio</label>
+        <button id="pub-bulk-run">Plan / re-date all</button>
+      </div>
+      <p class="hint">This drives the YouTube account that uploaded the Shorts (Clipper's own profile by default). Only scheduled or private Shorts can be re-dated; public ones are listed but cannot be moved by YouTube.</p>
+    </details>
+  </section>
+
+  <div class="split">
+    <section class="card">
+      <h2 id="detail-title">Shorts</h2>
+      <div id="clips" class="clips"></div>
+      <div id="clips-empty" class="empty">Select a job to preview its Shorts.</div>
+    </section>
+    <section class="card">
+      <h2>Activity log</h2>
+      <pre class="logs" id="logs">Waiting for jobs…</pre>
+      <details style="margin-top:12px">
+        <summary>Selected job details</summary>
+        <dl class="kv" id="detail" style="margin-top:10px"></dl>
+      </details>
+    </section>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal" id="preview-modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-label="Short preview">
+    <div class="modal-head">
+      <strong id="preview-title">Short</strong>
+      <button id="preview-close" class="ghost" aria-label="Close preview">×</button>
+    </div>
+    <video id="preview-video" controls preload="metadata"></video>
+    <div class="hint" id="preview-meta"></div>
+    <div class="modal-actions">
+      <button id="preview-keep" class="primary">Keep</button>
+      <button id="preview-delete" class="danger">Delete clip</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const state = { data: null, selected: null, published: null, library: [], libraryChecked: new Set(), preview: null, timer: null, accounts: [], accountGroups: [], refreshSeq: 0 };
+
+function toast(message, bad) {
+  const node = $("toast");
+  node.textContent = message;
+  node.className = "toast show" + (bad ? " bad" : "");
+  clearTimeout(node._t);
+  node._t = setTimeout(() => { node.className = "toast"; }, 4200);
+}
+
+async function api(path, options) {
+  const opts = options || {};
+  const method = String(opts.method || "GET").toUpperCase();
+  if (method === "GET") {
+    const account = ($("account") && $("account").value) || "";
+    path += (path.includes("?") ? "&" : "?") + "account_id=" + encodeURIComponent(account);
+  }
+  const response = await fetch(path, Object.assign({ headers: { "Content-Type": "application/json" } }, opts));
+  let payload = {};
+  try { payload = await response.json(); }
+  catch (error) { throw new Error("Invalid JSON from " + path + ": " + error.message); }
+  if (!response.ok) throw new Error(payload.error || ("HTTP " + response.status));
+  return payload;
+}
+
+function esc(text) {
+  return String(text == null ? "" : text).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function pct(value) {
+  const number = Number(value);
+  if (!isFinite(number)) return 0;
+  return Math.max(0, Math.min(100, number));
+}
+
+function when(iso) {
+  if (!iso) return "—";
+  const date = new Date(iso);
+  if (isNaN(date.getTime())) return iso;
+  return date.toLocaleString();
+}
+
+function renderHeader(data) {
+  const worker = data.worker_alive;
+  const downloader = data.downloader_alive;
+  const controls = data.controls || {};
+  const downloaderText = !downloader ? "downloader idle"
+    : controls.downloader_stopping ? "downloader stopping…" : "downloader running";
+  const workerText = !worker ? "clipper idle"
+    : controls.clip_stopping ? "clipper stopping…" : "clipper running";
+  $("pill-downloader").innerHTML = '<span class="dot ' + (downloader ? "on" : "off") + '"></span>' + downloaderText;
+  $("pill-worker").innerHTML = '<span class="dot ' + (worker ? "on" : "off") + '"></span>' + workerText;
+  const scout = data.scout || {};
+  const scoutPill = $("pill-scout");
+  const scoutHint = $("scout-hint");
+  const scoutAt = scout.run_at ? scout.run_at.map(n => String(n).padStart(2, "0")).join(":") : "—";
+  const source = scout.mode === "search"
+    ? "search: " + (scout.query || "this brand's focus")
+      + (scout.language_label && scout.language_label !== "Auto"
+        ? " (" + scout.language_label + ", " + String(scout.language || "").toUpperCase() + ")"
+        : "")
+    : "Top live games";
+  scoutPill.textContent = "popular: " + (scout.enabled === false ? "off" : (scout.last_run || "not run") + " @ " + scoutAt);
+  scoutPill.title = scout.error ? "Last error: " + scout.error : source + "; " + (scout.picked || 0) + " videos picked so far";
+  if (scoutHint) scoutHint.textContent = "Finds popular videos for " + (selectedAccountInfo().label || "Default (legacy)") + " via " + source + ".";
+  const scoutResult = $("scout-result");
+  if (scoutResult) {
+    const latest = (scout.last_report || []).slice(0, 3)
+      .map((item) => String(item.title || item.url || ""))
+      .filter(Boolean)
+      .map((text) => text.length > 68 ? text.slice(0, 65) + "…" : text);
+    const runKey = selectedAccount() || "Default (legacy)";
+    const runLine = ((data.activity && data.activity.log) || []).slice().reverse()
+      .find((line) => line.includes("Scout " + runKey + ":") && /queued|previewed/.test(line));
+    if (scout.error) {
+      scoutResult.textContent = "Last scout error: " + scout.error;
+    } else if (runLine) {
+      scoutResult.textContent = runLine.replace(/^\d{2}:\d{2}:\d{2}\s+/, "")
+        + (latest.length ? " — " + latest.join(" · ") : "");
+    } else if (scout.last_run) {
+      scoutResult.textContent = "Last run " + scout.last_run + ": " + (scout.picked || 0) + " picked so far"
+        + (latest.length ? " — " + latest.join(" · ") : "");
+    } else {
+      scoutResult.textContent = "No scout run yet. Start will find videos now for this account.";
+    }
+  }
+  $("pill-disk").textContent = data.free_gb == null ? "disk: —" : "free: " + data.free_gb + " GB";
+  $("pill-queue").textContent = "queue: " + (data.queue || 0);
+  const pill = $("pill-data");
+  pill.textContent = "data: " + (data.data_dir || "—");
+  pill.title = data.data_dir || "";
+  renderControls(data.controls || {});
+}
+
+const CONTROL_KEYS = ["downloader", "clip", "upload_scheduler", "scout_scheduler"];
+
+function renderControls(controls) {
+  for (const key of CONTROL_KEYS) {
+    const card = document.querySelector('.control[data-control="' + key + '"]');
+    if (!card) continue;
+    const running = !!controls[key];
+    const stopping = !!controls[key + "_stopping"];
+    const badge = card.querySelector("[data-control-state]");
+    badge.textContent = stopping ? "STOPPING" : running ? "RUNNING" : "IDLE";
+    badge.className = "badge " + (stopping ? "stopping" : running ? "running" : "idle");
+    const startBtn = card.querySelector('[data-control-action="start"]');
+    if (key === "scout_scheduler" || key === "upload_scheduler") {
+      // Keep these clickable while the daily loop is active: each click runs
+      // a fresh pass for the selected account, not just a badge change.
+      startBtn.disabled = stopping;
+      startBtn.textContent = running && !stopping ? "↻ Run now" : "▶ Start";
+    } else {
+      startBtn.disabled = running || stopping;
+    }
+    card.querySelector('[data-control-action="stop"]').disabled = !running && !stopping;
+  }
+}
+
+async function controlAction(component, action) {
+  try {
+    const result = await api("/api/worker", {
+      method: "POST",
+      body: JSON.stringify({
+        component: component,
+        action: action,
+        account_id: selectedAccount(),
+      }),
+    });
+    let message;
+    if (action === "start" && component === "scout_scheduler") {
+      message = result.scout_note
+        ? "Scout scheduler started, but " + result.scout_note
+        : result.scout_started
+          ? "Scout started — finds will appear on this card and in the activity log."
+          : "Scout scheduler is running; a search is already in progress.";
+    } else if (action === "start" && component === "upload_scheduler") {
+      message = result.upload_ran_now
+        ? "Run now queued — follow the activity log for the Shorts added."
+        : result.upload_note
+          ? "Upload scheduler started, but " + result.upload_note
+          : result.changed
+            ? "Scheduling started — see the activity log for how many Shorts were queued."
+            : "Nothing queued — a scheduling pass is already running.";
+    } else {
+      message = result.changed
+        ? (action === "start" ? "Started " : "Stopping ") + component + "."
+        : (action === "start"
+          ? "Nothing started — already running or disabled in settings."
+          : "No running stage to stop.");
+    }
+    toast(
+      message,
+      action === "start" &&
+        ((component === "scout_scheduler" && !!result.scout_note) ||
+          (component === "upload_scheduler" && !!result.upload_note))
+    );
+    refresh();
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+const ACTIONS = [
+  ["run", "Run"],
+  ["pause", "Pause"],
+  ["resume", "Resume"],
+  ["cancel", "Cancel"],
+  ["retry", "Retry"],
+  ["reclip", "Re-clip"],
+  ["upload", "Upload"],
+  ["delete", "Delete"],
+];
+
+const PAUSABLE = ["downloading", "submitting", "clipping", "fetching_clips", "publishing", "queued", "downloaded"];
+const RETRYABLE = ["failed", "cancelled", "paused", "ready", "done"];
+
+function renderJobs(data) {
+  const holder = $("jobs");
+  const jobs = data.jobs || [];
+  if (!jobs.length) {
+    holder.innerHTML = '<div class="empty">No jobs yet. Add a YouTube or Kick URL above.</div>';
+    return;
+  }
+  holder.innerHTML = jobs.map((job) => {
+    const status = String(job.status || "queued");
+    const active = job.story === state.selected ? " active" : "";
+    const clips = (job.clips || []).length;
+    const actions = ACTIONS.map(([action, label]) => {
+      const disabled = (action === "cancel" && ["ready", "done", "failed", "cancelled"].includes(status))
+        || (action === "pause" && !PAUSABLE.includes(status))
+        || (action === "resume" && status !== "paused")
+        || (action === "retry" && !RETRYABLE.includes(status))
+        || (action === "upload" && !["ready", "done"].includes(status))
+        || (action === "run" && !["queued", "downloaded"].includes(status));
+      return `<button data-story="${esc(job.story)}" data-action="${action}" ${disabled ? "disabled" : ""} class="${action === "delete" ? "danger" : ""}">${label}</button>`;
+    }).join("");
+    return `
+      <div class="job${active}" data-story="${esc(job.story)}">
+        <div class="job-top">
+          <span class="job-id">${esc(job.story)}</span>
+          <span class="badge ${esc(status)}">${esc(status.replace(/_/g, " "))}</span>
+          <span class="job-title" title="${esc(job.url)}">${esc(job.title || job.url || "Untitled")}</span>
+          <span class="job-id">${esc(job.platform || "")}</span>
+        </div>
+        <div class="bar"><span style="width:${pct(job.progress)}%"></span></div>
+        <div class="job-meta">
+          <span>${esc(job.message || "")}</span>
+          <span>${clips} clip${clips === 1 ? "" : "s"}</span>
+          ${job.error ? `<span style="color:var(--bad)">${esc(job.error).slice(0, 120)}</span>` : ""}
+          <span title="${esc(job.created_at)}">${esc(when(job.created_at))}</span>
+        </div>
+        <div class="job-actions">${actions}</div>
+      </div>`;
+  }).join("");
+}
+
+function renderActivity(data) {
+  const activity = data.activity || {};
+  const node = $("activity");
+  const jobs = data.jobs || [];
+  const downloading = jobs.find((job) => job.status === "downloading");
+  const clipping = jobs.find((job) => ["submitting", "clipping", "fetching_clips", "publishing"].includes(job.status));
+  const running = [];
+  if (downloading) running.push("⬇ downloading " + downloading.story);
+  if (clipping) running.push("✂ clipping " + clipping.story);
+  if (running.length) {
+    node.textContent = "⚡ " + running.join("  ·  ") + (running.length > 1 ? " (in parallel)" : "");
+  } else if (activity.running) {
+    node.textContent = "⏳ " + (activity.kind === "upload" ? "Upload" : activity.kind) + ": " + (activity.message || "working…");
+  } else {
+    node.textContent = "";
+  }
+  const recent = (activity.log || []).slice(-80).join("\n");
+  const job = currentJob();
+  const jobLog = job ? (job.openshorts_logs || []).slice(-120).join("\n") : "";
+  $("logs").textContent = [jobLog, recent].filter(Boolean).join("\n") || "Waiting for jobs…";
+}
+
+function currentJob() {
+  if (!state.data || !state.selected) return null;
+  return (state.data.jobs || []).find((job) => job.story === state.selected) || null;
+}
+
+function renderClips(data) {
+  const job = currentJob();
+  const holder = $("clips");
+  const empty = $("clips-empty");
+  if (!job) {
+    holder.innerHTML = "";
+    empty.style.display = "";
+    empty.textContent = "Select a job to preview its Shorts.";
+    $("detail-title").textContent = "Shorts";
+    $("detail").innerHTML = "";
+    return;
+  }
+  $("detail-title").textContent = "Shorts — " + job.story;
+  const clips = job.clips || [];
+  empty.style.display = clips.length ? "none" : "";
+  empty.textContent = clips.length ? "" : (job.status === "ready" || job.status === "done")
+    ? "This job reports ready but no clips were listed. Check the folder."
+    : "Clips will appear here when OpenShorts finishes.";
+  holder.innerHTML = clips.map((clip) => {
+    const media = clip.media || "";
+    return `
+      <div class="clip">
+        ${media ? `<video controls preload="metadata" src="${esc(media)}"></video>` : '<div style="aspect-ratio:9/16;display:grid;place-items:center;color:var(--muted);font-size:12px">no preview</div>'}
+        <div class="body">
+          <div class="title">${esc(clip.title || "Untitled Short")}</div>
+          <div class="meta">
+            <span>part ${esc(clip.part)}</span>
+            <span>${clip.score == null ? "" : "score " + esc(clip.score)}</span>
+          </div>
+          ${clip.hook ? `<div class="meta"><span>${esc(clip.hook).slice(0, 90)}</span></div>` : ""}
+          <div class="meta"><a href="${esc(media)}" target="_blank" rel="noreferrer">open file</a></div>
+        </div>
+      </div>`;
+  }).join("");
+
+  const rows = [
+    ["Story", job.story],
+    ["Status", job.status],
+    ["Source", job.url],
+    ["Platform", job.platform],
+    ["Title", job.title],
+    ["Channel", job.channel],
+    ["Duration", job.duration ? Math.round(job.duration / 60) + " min" : "—"],
+    ["OpenShorts job", job.openshorts_job_id || "—"],
+    ["Progress", pct(job.progress) + "%"],
+    ["Message", job.message || "—"],
+    ["Source file", job.source_path || "—"],
+    ["Created", when(job.created_at)],
+    ["Updated", when(job.updated_at)],
+    ["Upload", job.upload_error ? "error: " + job.upload_error : (job.upload ? "scheduled" : "—")],
+  ];
+  $("detail").innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v == null ? "—" : v)}</dd>`).join("");
+}
+
+function renderLibrary(data) {
+  const holder = $("library-table");
+  const source = $("library-source");
+  const summary = $("lib-summary");
+  if (source) {
+    source.textContent = "Library: " + (data.library_dir || (data.data_dir ? data.data_dir + "\\library" : "—"));
+  }
+  const rows = data.library || [];
+  state.library = rows;
+  const valid = new Set(rows.map((row) => row.story + ":" + row.part));
+  state.libraryChecked = new Set(Array.from(state.libraryChecked).filter((key) => valid.has(key)));
+  $("lib-select-all").checked = rows.length > 0 && state.libraryChecked.size === rows.length;
+  const kept = rows.filter((row) => row.review === "kept").length;
+  if (summary) summary.textContent = rows.length ? kept + "/" + rows.length + " kept" : "";
+  if (!rows.length) {
+    holder.innerHTML = '<tr><td colspan="7" class="empty">No clip files in the library yet.</td></tr>';
+    return;
+  }
+  holder.innerHTML = rows.map((row, index) => {
+    const key = row.story + ":" + row.part;
+    const checked = state.libraryChecked.has(key) ? " checked" : "";
+    const preview = row.media
+      ? '<button class="ghost" data-action="preview" data-index="' + index + '">Preview</button>'
+      : "—";
+    const isKept = row.review === "kept";
+    const keepAction = isKept ? "unreview" : "keep";
+    const keepLabel = isKept ? "Unkeep" : "Keep";
+    const link = row.video_url
+      ? '<a href="' + esc(row.video_url) + '" target="_blank" rel="noreferrer">video</a>'
+      : "";
+    const reviewBadge = row.review === "kept" ? "kept" : "unreviewed";
+    return '<tr>'
+      + '<td><input type="checkbox" class="lib-check" data-index="' + index + '" data-key="' + esc(key) + '"' + checked + ' aria-label="Select ' + esc(row.story) + ' part ' + esc(row.part) + '" /></td>'
+      + '<td class="mono">' + esc(row.story) + '<br>part ' + esc(row.part) + '</td>'
+      + '<td>' + esc(row.title) + (row.hook ? '<br><span class="hint">' + esc(row.hook.slice(0, 90)) + '</span>' : "") + '</td>'
+      + '<td><span class="badge ' + esc(row.status) + '">' + esc(row.status || "local") + '</span></td>'
+      + '<td><span class="badge ' + reviewBadge + '">' + reviewBadge + '</span></td>'
+      + '<td class="mono">' + esc(row.scheduled_at || "—") + (link ? '<br>' + link : "") + '</td>'
+      + '<td class="nowrap">' + preview
+      + ' <button data-action="' + keepAction + '" data-index="' + index + '">' + keepLabel + '</button>'
+      + ' <button class="danger" data-action="delete" data-index="' + index + '">Delete</button></td></tr>';
+  }).join("");
+}
+
+function openPreview(index) {
+  const row = state.library[index];
+  if (!row || !row.media) { toast("No preview is available for that Short.", true); return; }
+  state.preview = row;
+  $("preview-title").textContent = row.story + " · part " + row.part;
+  const account = selectedAccount();
+  $("preview-video").src = row.media + (row.media.includes("?") ? "&" : "?")
+    + "account_id=" + encodeURIComponent(account);
+  $("preview-meta").textContent = [
+    row.title || "Untitled Short",
+    row.scheduled_at ? "scheduled " + row.scheduled_at : "",
+    row.review ? "review: " + row.review : "not reviewed",
+  ].filter(Boolean).join(" · ");
+  $("preview-keep").textContent = row.review === "kept" ? "Unkeep" : "Keep";
+  $("preview-keep").dataset.action = row.review === "kept" ? "unreview" : "keep";
+  $("preview-modal").hidden = false;
+  const playing = $("preview-video").play();
+  if (playing && playing.catch) playing.catch(() => {});
+}
+
+function closePreview() {
+  $("preview-modal").hidden = true;
+  const video = $("preview-video");
+  video.pause();
+  video.removeAttribute("src");
+  video.load();
+  state.preview = null;
+}
+
+async function reviewShorts(rows, action) {
+  if (!rows.length) return;
+  const label = action === "delete" ? "Deleted" : action === "keep" ? "Kept" : "Reset";
+  try {
+    const result = await api("/api/library/review", {
+      method: "POST",
+      body: JSON.stringify({
+        account_id: selectedAccount(),
+        action,
+        items: rows.map((row) => ({ story: row.story, part: row.part })),
+      }),
+    });
+    closePreview();
+    toast(label + " " + result.count + " Short(s)");
+    refresh();
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+function renderPublished(data) {
+  const holder = $("pub-table");
+  const source = $("pub-source");
+  if (source) {
+    const dir = data.published_dir || (data.data_dir ? data.data_dir + "\\state" : "data/state");
+    const label = data.published_source === "flow" ? "flow (fallback)" : "Clipper";
+    source.textContent = "Source: " + dir + " (" + label + ")";
+  }
+  const rows = data.published || [];
+  state.published = rows;
+  const shown = filteredPublished();
+  if (!shown.length) {
+    holder.innerHTML = '<tr><td colspan="8" class="empty">No matching Shorts in the Shorts manifests.</td></tr>';
+    return;
+  }
+  holder.innerHTML = shown.map((row) => {
+    const selected = state.publishedSelected && state.publishedSelected.story === row.story && state.publishedSelected.part === row.part;
+    const link = row.video_url
+      ? '<a href="' + esc(row.video_url) + '" target="_blank" rel="noreferrer">open</a>'
+      : "—";
+    const index = state.published.indexOf(row);
+    return '<tr class="pickable' + (selected ? ' active' : '') + '" data-story="' + esc(row.story) + '" data-part="' + esc(row.part) + '">'
+      + '<td><input type="checkbox" class="pub-check" data-index="' + index + '" aria-label="Select Short" /></td>'
+      + '<td>' + esc(row.platform_label || row.platform) + '</td>'
+      + '<td class="mono">' + esc(row.story) + '<br>part ' + esc(row.part) + '</td>'
+      + '<td>' + esc(row.title) + '</td>'
+      + '<td><span class="badge ' + esc(row.status) + '">' + esc(row.status || "—") + '</span></td>'
+      + '<td class="mono">' + esc(row.scheduled_at || "—") + '</td>'
+      + '<td>' + link + '</td>'
+      + '<td class="nowrap"><button class="ghost" data-status-action="published" data-story="' + esc(row.story) + '" data-part="' + esc(row.part) + '" data-platform="' + esc(row.platform) + '" data-source="' + esc(row.source) + '">Mark live</button>'
+      + ' <button class="danger" data-delete-action="one" data-index="' + index + '">Delete</button></td></tr>';
+  }).join("");
+}
+
+function filteredPublished() {
+  const platform = $("pub-platform").value;
+  const status = $("pub-status").value;
+  const query = $("pub-query").value.trim().toLowerCase();
+  return (state.published || []).filter((row) => {
+    if (platform !== "all" && row.platform !== platform) return false;
+    if (status && String(row.status || "") !== status) return false;
+    if (query && ![row.story, row.title, row.video_id, row.video_url].some((v) => String(v || "").toLowerCase().includes(query))) return false;
+    return true;
+  });
+}
+
+async function loadAccounts() {
+  const select = $("account");
+  try {
+    const data = await api("/api/accounts");
+    state.accounts = data.accounts || [];
+    state.accountGroups = data.groups || data.accounts || [];
+    select.innerHTML = "";
+    if (!data.pinned) {
+      const legacy = document.createElement("option");
+      legacy.value = "";
+      legacy.textContent = "Default (legacy)";
+      select.appendChild(legacy);
+    }
+    for (const group of state.accountGroups) {
+      if (!group.id || group.id === "") continue;
+      const option = document.createElement("option");
+      option.value = group.id;
+      option.textContent = group.label || group.brand || group.id;
+      option.dataset.platforms = (group.platforms || []).join(",");
+      option.dataset.accountIds = (group.account_ids || []).join(",");
+      option.disabled = group.enabled === false;
+      select.appendChild(option);
+    }
+    const active = String(data.active || "");
+    const activeGroup = state.accountGroups.find((group) =>
+      group.id === active || (group.account_ids || []).includes(active)
+    );
+    select.value = activeGroup ? activeGroup.id : active;
+    // A per-brand Clipper process must not be switched to another brand: its
+    // workers, locks and logs belong to the brand it was launched for.
+    select.disabled = !!data.pinned;
+    if (data.pinned) select.title = "This Clipper window is dedicated to this brand. Open the other brand's window.";
+    syncPlatformUI();
+  } catch (_) {
+    if (!select.options.length) select.innerHTML = '<option value="">Default (legacy)</option>';
+  }
+}
+
+function selectedAccountInfo() {
+  const option = $("account") && $("account").selectedOptions[0];
+  const platforms = String((option && option.dataset.platforms) || "youtube,tiktok")
+    .split(",").map((value) => value.trim()).filter(Boolean);
+  return {
+    option,
+    label: option ? option.textContent : "",
+    platforms,
+    accountIds: String((option && option.dataset.accountIds) || "")
+      .split(",").map((value) => value.trim()).filter(Boolean),
+  };
+}
+
+function selectedPlatforms() {
+  if (selectedAccount()) {
+    const platforms = selectedAccountInfo().platforms;
+    return platforms.length ? platforms : ["youtube", "tiktok"];
+  }
+  const platforms = [];
+  if ($("pf-youtube").checked) platforms.push("youtube");
+  if ($("pf-tiktok").checked) platforms.push("tiktok");
+  return platforms;
+}
+
+function syncPlatformUI() {
+  const shared = !!selectedAccount();
+  const info = selectedAccountInfo();
+  document.querySelectorAll(".platform-choice").forEach((label) => {
+    label.style.display = shared ? "none" : "";
+  });
+  const summary = $("platform-summary");
+  if (summary) {
+    const names = info.platforms.map((platform) =>
+      platform === "youtube" ? "YouTube" : platform === "tiktok" ? "TikTok" : platform
+    );
+    summary.textContent = shared
+      ? "Publishing to " + (info.label || selectedAccount()) + " — " + (names.join(" + ") || "no enabled platform")
+      : "";
+    summary.style.display = shared ? "" : "none";
+  }
+  if (shared && info.platforms.length) {
+    $("pf-youtube").checked = info.platforms.includes("youtube");
+    $("pf-tiktok").checked = info.platforms.includes("tiktok");
+  }
+}
+
+async function refresh() {
+  // The 3s poll can overlap an account switch.  Only the newest request may
+  // render: an older response for the previous brand would otherwise put the
+  // scout hint/pill back to "Top live games" after the switch finished.
+  const seq = ++state.refreshSeq;
+  try {
+    const data = await api("/api/state");
+    if (seq !== state.refreshSeq) return null;
+    state.data = data;
+    const jobs = data.jobs || [];
+    if (!state.selected && jobs.length) {
+      const active = jobs.find((job) => (job.clips || []).length);
+      state.selected = (active || jobs[0]).story;
+    }
+    renderHeader(data);
+    renderJobs(data);
+    renderLibrary(data);
+    renderClips(data);
+    renderPublished(data);
+    renderActivity(data);
+    return data;
+  } catch (error) {
+    if (seq === state.refreshSeq) toast("Cannot reach the Clipper server: " + error.message, true);
+    return null;
+  }
+}
+
+function selectedAccount() {
+  return ($("account") && $("account").value) || "";
+}
+
+function payload() {
+  return {
+    account_id: selectedAccount(),
+    target_clips: Number($("clips").value),
+    clip_min_seconds: Number($("min-s").value),
+    clip_max_seconds: Number($("max-s").value),
+    auto_upload: $("auto-upload").checked,
+  };
+}
+
+async function addJob(start) {
+  const url = $("url").value.trim();
+  if (!url) { toast("Paste a URL first.", true); return; }
+  try {
+    const body = Object.assign(payload(), { url, start });
+    const result = await api("/api/jobs", { method: "POST", body: JSON.stringify(body) });
+    $("url").value = "";
+    state.selected = result.job.story;
+    toast("Queued " + result.job.story + (start ? " — worker started" : ""));
+    refresh();
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+async function jobAction(story, action) {
+  const job = (state.data && state.data.jobs || []).find((item) => item.story === story) || {};
+  const count = (job.clips || []).length;
+  if (action === "delete" && !confirm("Remove " + story + " from the job list? (Media stays on disk.)")) return;
+  if (action === "cancel" && !confirm("Cancel " + story + "?")) return;
+  if (action === "pause" && !confirm("Pause " + story + "? Finished chunks and clips are kept.")) return;
+  if (action === "retry" && !confirm("Retry " + story + "? Existing clips and finished chunks are kept; OpenShorts resumes from the last finished chunk.")) return;
+  if (action === "reclip" && !confirm(
+    "DANGER: Re-clip will DELETE all " + count + " generated Shorts for " + story +
+    " and analyse the whole VOD again. Your archive is kept, but the clips are gone.\n\n" +
+    "Use Retry instead if you want to keep the " + count + " clips. Continue anyway?"
+  )) return;
+  try {
+    if (action === "delete") {
+      await api("/api/jobs/" + encodeURIComponent(story)
+        + "?account_id=" + encodeURIComponent(selectedAccount()), { method: "DELETE" });
+      if (state.selected === story) state.selected = null;
+      toast("Deleted " + story);
+    } else {
+      const platforms = selectedPlatforms();
+      const body = {
+        account_id: selectedAccount(),
+        platforms,
+        dry_run: $("dry-run").checked,
+        shorts_per_day: Number($("per-day").value) || 3,
+      };
+      const result = await api("/api/jobs/" + encodeURIComponent(story) + "/" + action, {
+        method: "POST", body: JSON.stringify(body),
+      });
+      toast(action === "upload"
+        ? (result.started ? "Upload started for " + story : "Upload already running")
+        : action.charAt(0).toUpperCase() + action.slice(1) + " requested for " + story);
+    }
+    refresh();
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+async function uploadAll() {
+  const platforms = selectedPlatforms();
+  if (!platforms.length) { toast("This account has no enabled platform.", true); return; }
+  try {
+    const result = await api("/api/upload", {
+      method: "POST",
+      body: JSON.stringify({
+        account_id: selectedAccount(),
+        platforms,
+        dry_run: $("dry-run").checked,
+        shorts_per_day: Number($("per-day").value) || 3,
+      }),
+    });
+    toast(result.started ? "Scheduling started — see activity for how many Shorts were queued" : "Upload already running");
+    refresh();
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+function pickPublished(row) {
+  state.publishedSelected = row;
+  $("pub-story").value = row.story;
+  $("pub-part").value = row.part;
+  const at = String(row.scheduled_at || "");
+  if (at) {
+    const datePart = at.slice(0, 10);
+    const timePart = at.length >= 16 ? at.slice(11, 16) : "10:00";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(datePart)) $("pub-when-date").value = datePart;
+    if (/^\d{2}:\d{2}$/.test(timePart)) $("pub-when-time").value = timePart;
+  }
+  renderPublished(state.data || { published: state.published || [] });
+}
+
+async function postReschedule(body) {
+  try {
+    const result = await api("/api/published/reschedule", {
+      method: "POST",
+      body: JSON.stringify(Object.assign({ account_id: selectedAccount() }, body)),
+    });
+    toast(result.started ? "Reschedule started — see the activity log" : "Another task is running", !result.started);
+    refresh();
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+async function postStatus(body) {
+  try {
+    const result = await api("/api/shorts/status", {
+      method: "POST",
+      body: JSON.stringify(Object.assign({ account_id: selectedAccount() }, body)),
+    });
+    toast("Corrected " + result.count + " Short status(es)");
+    refresh();
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+async function runScout(dryRun) {
+  const button = $(dryRun ? "scout-preview" : "scout-queue");
+  if (button) button.disabled = true;
+  try {
+    const result = await api("/api/scout", {
+      method: "POST",
+      body: JSON.stringify({ account_id: selectedAccount(), dry_run: dryRun, force: true }),
+    });
+    toast(result.started
+      ? (dryRun ? "Preview started — see the activity log" : "Popular-video search started — see the activity log")
+      : "Another upload/search task is running", !result.started);
+    setTimeout(refresh, 1800);
+  } catch (error) {
+    toast(error.message, true);
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function deletePublishedRows(rows) {
+  if (!rows.length) { toast("Select at least one published Short.", true); return; }
+  const message = "Delete " + rows.length + " published Short(s) from Clipper and OpenShorts to free disk space?\n\nLocal Short files, manifest rows and OpenShorts job data will be removed. Videos already live on YouTube/TikTok are NOT deleted.";
+  if (!window.confirm(message)) return;
+  try {
+    const result = await api("/api/published/delete", {
+      method: "POST",
+      body: JSON.stringify({
+        account_id: selectedAccount(),
+        items: rows.map((row) => ({
+          story: row.story, part: row.part,
+          platform: row.platform, source: row.source,
+        })),
+      }),
+    });
+    toast("Deleted " + result.deleted + " Short(s); freed " + (result.bytes_freed_label || "0 B"));
+    refresh();
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+async function freeBothPlatformSpace() {
+  const oneTime = !!(state.data && state.data.free_space_exception_pending);
+  const exceptionText = oneTime
+    ? "ONE-TIME EXCEPTION ACTIVE: TikTok-scheduled Shorts will be treated as both-platform for this click. After this click, future runs go back to strict both-platform detection.\n\n"
+    : "";
+  const message = exceptionText +
+    "Free local space for Shorts scheduled on BOTH YouTube and TikTok?\n\nLocal Short MP4s and finished OpenShorts job data will be removed. For stories whose scheduled Shorts are all on both platforms, source.mp4, chunks and final_video.mp4 will also be removed. Manifest rows, video URLs, metadata and the online posts are kept. Nothing is deleted from YouTube or TikTok.";
+  if (!window.confirm(message)) return;
+  try {
+    const result = await api("/api/published/free-space", {
+      method: "POST",
+      body: JSON.stringify({ account_id: selectedAccount(), require_both: true }),
+    });
+    const stories = result.finished_stories || [];
+    toast(
+      (result.exception_applied ? "One-time exception applied. " : "") +
+      "Freed " + (result.bytes_freed_label || "0 B") + " from " + result.deleted +
+      " Short(s)" + (stories.length ? " and " + stories.length + " finished story media set(s)." : ".")
+    );
+    refresh();
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+function videoIdFromUrl(url) {
+  const match = String(url || "").match(
+    /(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|video\/))([^?&#/]+)/i
+  );
+  return match ? decodeURIComponent(match[1]) : "";
+}
+
+function fixSelectedStatus() {
+  const story = $("pub-story").value.trim();
+  if (!story) { toast("Click a Short in the list first.", true); return; }
+  const part = Number($("pub-part").value) || 1;
+  const row = (state.published || []).find((item) => item.story === story && Number(item.part) === part);
+  const url = $("pub-fix-url").value.trim();
+  postStatus({
+    status: $("pub-fix-status").value,
+    items: [{
+      story,
+      part,
+      platform: row ? row.platform : "youtube",
+      source: row ? row.source : "",
+    }],
+    video_id: videoIdFromUrl(url),
+    video_url: url,
+  });
+}
+
+function redateSelected() {
+  const story = $("pub-story").value.trim();
+  if (!story) { toast("Click a Short in the list first.", true); return; }
+  const date = $("pub-when-date").value;
+  const time = $("pub-when-time").value || "10:00";
+  if (!date) { toast("Pick a new date.", true); return; }
+  postReschedule({
+    story,
+    part: Number($("pub-part").value) || 1,
+    when: date + " " + time,
+    apply: $("pub-pick-apply").checked,
+  });
+}
+
+function redateBulk() {
+  postReschedule({
+    start_date: $("pub-bulk-start").value,
+    time: $("pub-bulk-time").value || "10:00",
+    interval_days: Number($("pub-bulk-interval").value) || 1,
+    apply: $("pub-bulk-apply").checked,
+  });
+}
+
+async function saveSettings() {
+  const platforms = selectedPlatforms();
+  try {
+    await api("/api/settings", {
+      method: "POST",
+      body: JSON.stringify({
+        account_id: selectedAccount(),
+        target_clips: Number($("clips").value),
+        clip_min_seconds: Number($("min-s").value),
+        clip_max_seconds: Number($("max-s").value),
+        platforms: platforms.join(","),
+        publish_time: $("publish-time").value || "10:00",
+        shorts_per_day: Number($("per-day").value) || 3,
+        tiktok_publish_time: $("publish-time").value || "10:00",
+        start_date: $("start-date").value || "",
+        dry_run_upload: $("dry-run").checked,
+        youtube_cdp_url: $("yt-cdp").value.trim(),
+        youtube_chrome_profile: $("yt-profile").value.trim(),
+        tiktok_cdp_url: $("tt-cdp").value.trim(),
+        tiktok_chrome_profile: $("tt-profile").value.trim(),
+        generate_hashtags: $("gen-hashtags").checked,
+        credit_source_channel: $("credit-channel").checked,
+        veed_hashtags_url: $("veed-tool-url").value.trim(),
+        veed_hashtags_api_url: $("veed-api-url").value.trim(),
+        veed_timeout_seconds: Number($("veed-timeout").value) || 30,
+        veed_hashtag_limit: Number($("hashtag-limit").value) || 20,
+      }),
+    });
+    toast("Settings saved");
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+async function openLogin(platform) {
+  const label = platform === "tiktok" ? "TikTok" : "YouTube";
+  try {
+    const result = await api("/api/login", {
+      method: "POST",
+      body: JSON.stringify({ platform, account_id: selectedAccount() }),
+    });
+    const first = (result.opened || [])[0];
+    toast(first ? label + " login tab opened on " + first.cdp_url : label + " login tab opened");
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+function applySettings(data) {
+  const settings = data.settings || {};
+  if (settings.target_clips != null) $("clips").value = settings.target_clips;
+  if (settings.clip_min_seconds != null) $("min-s").value = Math.round(settings.clip_min_seconds);
+  if (settings.clip_max_seconds != null) $("max-s").value = Math.round(settings.clip_max_seconds);
+  if (settings.publish_time) $("publish-time").value = settings.publish_time;
+  if (settings.shorts_per_day != null) $("per-day").value = settings.shorts_per_day;
+  if (settings.start_date) $("start-date").value = settings.start_date;
+  $("dry-run").checked = !!settings.dry_run_upload;
+  $("yt-cdp").value = settings.youtube_cdp_url || "";
+  $("yt-profile").value = settings.youtube_chrome_profile || "";
+  $("tt-cdp").value = settings.tiktok_cdp_url || "";
+  $("tt-profile").value = settings.tiktok_chrome_profile || "";
+  $("gen-hashtags").checked = settings.generate_hashtags !== false;
+  $("credit-channel").checked = settings.credit_source_channel !== false;
+  $("hashtag-limit").value = settings.veed_hashtag_limit || 20;
+  $("veed-tool-url").value = settings.veed_hashtags_url || "";
+  $("veed-api-url").value = settings.veed_hashtags_api_url || "";
+  $("veed-timeout").value = settings.veed_timeout_seconds || 30;
+  const platforms = String(settings.platforms || "youtube,tiktok");
+  $("pf-youtube").checked = platforms.includes("youtube");
+  $("pf-tiktok").checked = platforms.includes("tiktok");
+  syncPlatformUI();
+}
+
+$("add-run").addEventListener("click", () => addJob(true));
+$("add-queue").addEventListener("click", () => addJob(false));
+$("scout-preview").addEventListener("click", () => runScout(true));
+$("scout-queue").addEventListener("click", () => runScout(false));
+$("bulk-add").addEventListener("click", async () => {
+  const urls = $("bulk").value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  if (!urls.length) { toast("Paste at least one URL.", true); return; }
+  try {
+    const result = await api("/api/jobs/bulk", {
+      method: "POST",
+      body: JSON.stringify(Object.assign({ urls, start: true }, payload())),
+    });
+    $("bulk").value = "";
+    toast("Queued " + result.added + " job(s)");
+    refresh();
+  } catch (error) {
+    toast(error.message, true);
+  }
+});
+$("upload-all").addEventListener("click", uploadAll);
+$("save-settings").addEventListener("click", saveSettings);
+$("login-youtube").addEventListener("click", () => openLogin("youtube"));
+$("login-tiktok").addEventListener("click", () => openLogin("tiktok"));
+$("pub-refresh").addEventListener("click", refresh);
+$("pub-platform").addEventListener("change", () => renderPublished(state.data || {}));
+$("pub-status").addEventListener("change", () => renderPublished(state.data || {}));
+$("pub-query").addEventListener("input", () => renderPublished(state.data || {}));
+$("pub-pick-run").addEventListener("click", redateSelected);
+$("pub-bulk-run").addEventListener("click", redateBulk);
+$("pub-table").addEventListener("click", (event) => {
+  const del = event.target.closest("button[data-delete-action]");
+  if (del) {
+    event.stopPropagation();
+    const row = state.published[Number(del.dataset.index)];
+    if (row) deletePublishedRows([row]);
+    return;
+  }
+  if (event.target.closest(".pub-check")) return;
+  const fix = event.target.closest("button[data-status-action]");
+  if (fix) {
+    event.stopPropagation();
+    const story = fix.dataset.story;
+    const part = Number(fix.dataset.part) || 1;
+    const found = (state.published || []).find((item) => item.story === story && Number(item.part) === part);
+    postStatus({
+      status: fix.dataset.statusAction,
+      items: [{
+        story,
+        part,
+        platform: found ? found.platform : fix.dataset.platform,
+        source: found ? found.source : fix.dataset.source,
+      }],
+    });
+    return;
+  }
+  const row = event.target.closest("tr[data-story]");
+  if (!row) return;
+  const found = (state.published || []).find((item) => item.story === row.dataset.story && String(item.part) === row.dataset.part);
+  if (found) pickPublished(found);
+});
+
+$("pub-fix-run").addEventListener("click", fixSelectedStatus);
+$("pub-delete-listed").addEventListener("click", () => {
+  const checked = Array.from(document.querySelectorAll(".pub-check:checked"))
+    .map((box) => state.published[Number(box.dataset.index)])
+    .filter(Boolean);
+  deletePublishedRows(checked.length ? checked : filteredPublished());
+});
+$("pub-delete-all").addEventListener("click", freeBothPlatformSpace);
+
+$("library-table").addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-action]");
+  if (!button) return;
+  const row = state.library[Number(button.dataset.index)];
+  if (!row) return;
+  const action = button.dataset.action;
+  if (action === "preview") openPreview(Number(button.dataset.index));
+  else reviewShorts([row], action);
+});
+
+$("library-table").addEventListener("change", (event) => {
+  const box = event.target.closest(".lib-check");
+  if (!box) return;
+  if (box.checked) state.libraryChecked.add(box.dataset.key);
+  else state.libraryChecked.delete(box.dataset.key);
+  $("lib-select-all").checked = state.libraryChecked.size === state.library.length && state.library.length > 0;
+});
+
+$("lib-select-all").addEventListener("change", (event) => {
+  state.libraryChecked = new Set();
+  document.querySelectorAll(".lib-check").forEach((box) => {
+    box.checked = event.target.checked;
+    if (event.target.checked) state.libraryChecked.add(box.dataset.key);
+  });
+});
+
+$("lib-preview-next").addEventListener("click", () => {
+  const index = state.library.findIndex((row) => row.review !== "kept");
+  if (index < 0) { toast("Every Short is already kept."); return; }
+  openPreview(index);
+});
+
+$("lib-keep-all").addEventListener("click", () => {
+  const rows = state.library.filter((row) => row.review !== "kept");
+  if (!rows.length) { toast("Every Short is already kept."); return; }
+  reviewShorts(rows, "keep");
+});
+
+$("lib-delete-selected").addEventListener("click", () => {
+  const rows = Array.from(document.querySelectorAll(".lib-check:checked"))
+    .map((box) => state.library[Number(box.dataset.index)])
+    .filter(Boolean);
+  if (!rows.length) { toast("Select at least one Short first.", true); return; }
+  if (!confirm("Delete " + rows.length + " Short clip(s) from disk? This cannot be undone.")) return;
+  reviewShorts(rows, "delete");
+});
+
+$("preview-close").addEventListener("click", closePreview);
+$("preview-modal").addEventListener("click", (event) => {
+  if (event.target === $("preview-modal")) closePreview();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !$("preview-modal").hidden) closePreview();
+});
+$("preview-keep").addEventListener("click", () => {
+  if (state.preview) reviewShorts([state.preview], $("preview-keep").dataset.action || "keep");
+});
+$("preview-delete").addEventListener("click", () => {
+  if (!state.preview) return;
+  if (!confirm("Delete " + state.preview.story + " part " + state.preview.part + " from disk? This cannot be undone.")) return;
+  reviewShorts([state.preview], "delete");
+});
+
+$("jobs").addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-action]");
+  if (button) {
+    event.stopPropagation();
+    jobAction(button.dataset.story, button.dataset.action);
+    return;
+  }
+  const card = event.target.closest(".job");
+  if (card) { state.selected = card.dataset.story; renderJobs(state.data); renderClips(state.data); renderActivity(state.data); }
+});
+
+document.querySelectorAll(".control").forEach((card) => {
+  card.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-control-action]");
+    if (button && !button.disabled) controlAction(card.dataset.control, button.dataset.controlAction);
+  });
+});
+$("controls-start-all").addEventListener("click", () => controlAction("all", "start"));
+$("controls-stop-all").addEventListener("click", () => controlAction("all", "stop"));
+
+$("account").addEventListener("change", () => {
+  state.selected = null;
+  syncPlatformUI();
+  refresh().then((data) => { if (data) applySettings(data); });
+});
+loadAccounts().then(() => refresh()).then((data) => { if (data) applySettings(data); });
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>

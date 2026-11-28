@@ -1,0 +1,44 @@
+__pycache__/
+*.py[cod]
+
+# Runtime state and secrets
+settings.json
+dashboard_settings.json
+accounts.json
+.env
+*.log
+logs/
+chrome-profile/
+chrome-profile-*/
+chrome/
+cookies.txt
+*cookies*.txt
+youtube_cookies.txt
+
+# Brand/runtime data (never commit jobs, clips, manifests, sessions)
+state/
+jobs/
+library/
+outbox/
+tmp/
+scratch/
+.jobs/
+*.mp4
+*.part
+*.ytdl
+*.bak
+*.bak-*
+
+# Upload/scout/ledger manifests and schedules
+jobs.json
+*_uploads.json
+upload_schedule.json
+scout.json
+hashtags.json
+flow_ledger.json
+
+# Editor/OS noise
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

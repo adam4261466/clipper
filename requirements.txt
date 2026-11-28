@@ -1,0 +1,6 @@
+# Clipper runtime dependencies.
+# flow's own uploaders are imported directly, so its packages are needed too.
+yt-dlp>=2026.10.26
+imageio-ffmpeg>=0.6.0
+requests>=2.31.0
+playwright>=1.50.0
